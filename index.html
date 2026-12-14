@@ -666,3 +666,287 @@ artists();
 </script>
 </body>
 </html>
+
+<style>
+#applePlayer {
+ width:100%;
+ border:0;
+ border-radius:12px;
+ margin:12px 0;
+}
+#listenButton {
+ background:#7954b3;
+ font-weight:bold;
+}
+#savedImage {
+ display:block;
+ width:100%;
+ height:auto;
+ border-radius:12px;
+ margin:15px 0;
+ -webkit-touch-callout:default;
+ user-select:auto;
+}
+#saveGuide {
+ font-size:13px;
+ text-align:center;
+ color:#c5a3ff;
+}
+</style>
+
+<script>
+/* Apple Music サイト内試聴 */
+
+const musicArea = document.getElementById("music");
+
+const listenButton = document.createElement("button");
+listenButton.id = "listenButton";
+listenButton.textContent = "▶ 試聴する";
+listenButton.disabled = true;
+
+const player = document.createElement("iframe");
+player.id = "applePlayer";
+player.height = "175";
+player.hidden = true;
+player.title = "Apple Music 試聴";
+player.allow = "autoplay *; encrypted-media *; fullscreen *";
+player.setAttribute("sandbox",
+ "allow-forms allow-popups allow-same-origin allow-scripts allow-storage-access-by-user-activation"
+);
+
+musicArea.prepend(listenButton);
+listenButton.after(player);
+
+let embedURL = "";
+
+stopMusic = function(){
+
+ musicRequest++;
+
+ if(controller) controller.abort();
+
+ const audio = $("audio");
+ audio.pause();
+ audio.removeAttribute("src");
+ audio.load();
+ audio.hidden = true;
+
+ $("artwork").hidden = true;
+ $("status").textContent = "";
+
+ player.removeAttribute("src");
+ player.hidden = true;
+
+ embedURL = "";
+ listenButton.disabled = true;
+ listenButton.textContent = "▶ 試聴する";
+};
+
+listenButton.onclick = function(){
+
+ if(!embedURL) return;
+
+ if(player.hidden){
+
+  player.src = embedURL;
+  player.hidden = false;
+  listenButton.textContent = "■ プレーヤーを閉じる";
+
+ }else{
+
+  player.removeAttribute("src");
+  player.hidden = true;
+  listenButton.textContent = "▶ 試聴する";
+
+ }
+};
+
+loadMusic = async function(song){
+
+ stopMusic();
+
+ const request = musicRequest;
+ const query = song.artist + " " + song.title;
+
+ $("appleLink").href =
+ "https://music.apple.com/jp/search?term=" +
+ encodeURIComponent(query);
+
+ $("status").textContent = "楽曲を検索中…";
+
+ try{
+
+  let results = musicCache.get(query);
+
+  if(!results){
+
+   controller = new AbortController();
+
+   const url =
+   "https://itunes.apple.com/search?" +
+   new URLSearchParams({
+    term:query,
+    country:"JP",
+    media:"music",
+    entity:"song",
+    limit:"25"
+   });
+
+   const response = await fetch(url,{
+    signal:controller.signal
+   });
+
+   if(!response.ok) throw new Error();
+
+   const json = await response.json();
+   results = json.results || [];
+
+   musicCache.set(query,results);
+  }
+
+  if(request !== musicRequest) return;
+
+  const track = results.find(x =>
+   normalize(x.trackName) === normalize(song.title) &&
+   normalize(x.artistName) === normalize(song.artist)
+  );
+
+  if(!track || !track.trackViewUrl){
+
+   $("status").textContent =
+   "試聴できる楽曲が見つかりませんでした";
+
+   return;
+  }
+
+  const trackURL = new URL(track.trackViewUrl);
+
+  if(trackURL.hostname !== "music.apple.com"){
+   throw new Error();
+  }
+
+  $("appleLink").href = trackURL.href;
+
+  if(track.artworkUrl100){
+
+   $("artwork").src = track.artworkUrl100;
+   $("artwork").hidden = false;
+
+  }
+
+  trackURL.hostname = "embed.music.apple.com";
+
+  embedURL = trackURL.href;
+
+  listenButton.disabled = false;
+
+  $("status").textContent =
+  "Apple Music公式プレーヤーで試聴";
+
+ }catch(e){
+
+  if(request !== musicRequest) return;
+
+  $("status").textContent =
+  "試聴音源を取得できませんでした";
+
+ }
+};
+
+
+/* iPhone対応の画像保存 */
+
+const resultCanvas = $("preview");
+
+const savedImage = document.createElement("img");
+savedImage.id = "savedImage";
+savedImage.alt = "ランキング完成画像";
+
+resultCanvas.after(savedImage);
+resultCanvas.hidden = true;
+
+const saveGuide = document.createElement("p");
+saveGuide.id = "saveGuide";
+saveGuide.textContent =
+"画像を長押しして写真に保存できます";
+
+savedImage.after(saveGuide);
+
+let imageFile = null;
+let imageVersion = 0;
+
+const originalRenderResult = renderResult;
+
+renderResult = function(){
+
+ originalRenderResult();
+
+ const version = ++imageVersion;
+ imageFile = null;
+
+ savedImage.src =
+ resultCanvas.toDataURL("image/png");
+
+ resultCanvas.toBlob(function(blob){
+
+  if(!blob || version !== imageVersion) return;
+
+  imageFile = new File(
+   [blob],
+   "2026-ranking.png",
+   {type:"image/png"}
+  );
+
+ },"image/png");
+};
+
+$("save").textContent = "画像を保存・共有";
+
+$("save").onclick = async function(){
+
+ if(!imageFile){
+
+  alert("画像を長押しして保存してください。");
+  return;
+
+ }
+
+ if(navigator.share && navigator.canShare){
+
+  try{
+
+   if(navigator.canShare({files:[imageFile]})){
+
+    await navigator.share({
+     files:[imageFile]
+    });
+
+    return;
+   }
+
+  }catch(e){
+
+   if(e.name === "AbortError") return;
+
+  }
+ }
+
+ const url = URL.createObjectURL(imageFile);
+
+ const a = document.createElement("a");
+
+ a.href = url;
+ a.download = "2026-ranking.png";
+
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(function(){
+  URL.revokeObjectURL(url);
+ },30000);
+
+ saveGuide.textContent =
+ "保存できない場合は画像を長押ししてください。";
+};
+</script>
