@@ -1,1 +1,245 @@
+ <!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 MUSIC BLIND RANKING</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ color:#fff;
+ background:radial-gradient(ellipse at top,#29203e,#101016 70%);
+ font-family:Arial,sans-serif;
+ min-height:100vh;
+}
+main{max-width:600px;margin:auto;padding:30px 20px}
+h1{font-size:42px;line-height:1.05;letter-spacing:-2px}
+small{color:#b4a0d8;letter-spacing:2px}
+p{color:#bcb8c8}
+button,select,input{
+ width:100%;
+ padding:16px;
+ margin:6px 0;
+ border:1px solid #514663;
+ border-radius:12px;
+ background:#242030;
+ color:white;
+ font-size:16px;
+}
+button{cursor:pointer}
+button:disabled{opacity:.65;cursor:default}
+.active{background:#624591;border-color:#c5a3ff}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.song{
+ padding:25px;
+ margin:20px 0;
+ background:#282136;
+ border-radius:20px;
+ text-align:center;
+}
+.rank{text-align:left;min-height:64px}
+.rank b{color:#c5a3ff;margin-right:15px}
+.primary{background:#7954b3;font-weight:bold}
+footer{text-align:center;font-size:11px;color:#888;margin-top:35px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<small>2026 MUSIC PROJECT</small>
+<h1>BLIND<br>RANKING.</h1>
+<p>次の曲は、まだわからない。</p>
+
+<section id="setup">
+<div class="modes" id="modes"></div>
+<div id="artistArea" hidden>
+<input id="search" placeholder="アーティストを検索">
+<select id="artist"></select>
+</div>
+<p>ランキング曲数</p>
+<select id="size">
+<option value="5">TOP 5</option>
+<option value="10">TOP 10</option>
+<option value="20">TOP 20</option>
+</select>
+<p id="total"></p>
+<button class="primary" id="start">START GAME</button>
+</section>
+
+<section id="game" hidden>
+<div class="song">
+<small id="progress"></small>
+<h2 id="song"></h2>
+<p id="who"></p>
+<button id="skip">知らない曲をスキップ</button>
+</div>
+<div id="ranking"></div>
+<button id="save" hidden>結果画像を保存</button>
+<button id="share" hidden>Xで結果を共有</button>
+<button onclick="location.reload()">最初に戻る</button>
+</section>
+
+<footer>2026 MUSIC BLIND RANKING<br>
+UNOFFICIAL FAN PROJECT</footer>
+</main>
+
+<script src="songs.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const data=window.SONGS||[];
+let mode="ALL MIX";
+let pool=[],slots=[],current=null;
+
+const modes=[
+ ["K-POP","K-POP"],
+ ["J-POP","J-POP"],
+ ["ALL MIX","全体"],
+ ["ARTIST","アーティスト"]
+];
+
+modes.forEach(([key,label])=>{
+ const b=document.createElement("button");
+ b.textContent=label;
+ b.className=key===mode?"active":"";
+ b.onclick=()=>{
+  mode=key;
+  [...$("modes").children].forEach(x=>x.className="");
+  b.className="active";
+  $("artistArea").hidden=mode!=="ARTIST";
+  update();
+ };
+ $("modes").appendChild(b);
+});
+
+function artists(){
+ const q=$("search").value.toLowerCase();
+ $("artist").replaceChildren();
+ [...new Set(data.map(x=>x.artist))]
+ .sort((a,b)=>a.localeCompare(b,"ja"))
+ .filter(a=>a.toLowerCase().includes(q))
+ .forEach(a=>{
+  const o=document.createElement("option");
+  o.value=a;
+  o.textContent=a;
+  $("artist").appendChild(o);
+ });
+ update();
+}
+
+function available(){
+ const filtered=data.filter(x=>
+ mode==="ALL MIX"||
+ x.genre===mode||
+ (mode==="ARTIST"&&x.artist===$("artist").value)
+ );
+ return [...new Map(filtered.map(x=>
+ [x.artist+"|"+x.title,x])).values()];
+}
+
+function update(){
+ const n=available().length;
+ $("total").textContent="対象楽曲："+n+"曲";
+ $("start").disabled=n<Number($("size").value);
+}
+
+$("search").oninput=artists;
+$("artist").onchange=update;
+$("size").onchange=update;
+
+$("start").onclick=()=>{
+ pool=available();
+ const n=Number($("size").value);
+ if(pool.length<n)return;
+ for(let i=pool.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [pool[i],pool[j]]=[pool[j],pool[i]];
+ }
+ slots=Array(n).fill(null);
+ $("setup").hidden=true;
+ $("game").hidden=false;
+ current=pool.pop();
+ draw();
+};
+
+function draw(){
+ const count=slots.filter(Boolean).length;
+ const done=count===slots.length;
+ $("progress").textContent=count+" / "+slots.length;
+ $("song").textContent=done?"COMPLETE!":current.title;
+ $("who").textContent=done?"ランキング完成":current.artist;
+ $("skip").hidden=done;
+ $("skip").disabled=pool.length<slots.length-count;
+ $("ranking").replaceChildren();
+
+ slots.forEach((x,i)=>{
+  const b=document.createElement("button");
+  b.className="rank";
+  const rank=document.createElement("b");
+  rank.textContent=String(i+1).padStart(2,"0");
+  b.append(rank,document.createTextNode(
+   x?x.title+" / "+x.artist:"ここに配置"
+  ));
+  b.disabled=!!x||done;
+  b.onclick=()=>{
+   slots[i]=current;
+   current=pool.pop();
+   draw();
+  };
+  $("ranking").appendChild(b);
+ });
+ $("save").hidden=!done;
+ $("share").hidden=!done;
+}
+
+$("skip").onclick=()=>{
+ current=pool.pop();
+ draw();
+};
+
+$("share").onclick=()=>{
+ const text="2026 MUSIC BLIND RANKING\n\n"+
+ slots.slice(0,5).map((x,i)=>
+ (i+1)+"位 "+x.title+" / "+x.artist
+ ).join("\n")+
+ "\n\n#2026楽曲ブラインドランキング\n"+location.href;
+ window.open("https://twitter.com/intent/tweet?text="+
+ encodeURIComponent(text),"_blank","noopener");
+};
+
+$("save").onclick=()=>{
+ const c=document.createElement("canvas");
+ c.width=1080;
+ c.height=260+slots.length*100;
+ const g=c.getContext("2d");
+ g.fillStyle="#15111f";
+ g.fillRect(0,0,c.width,c.height);
+ g.fillStyle="#ffffff";
+ g.font="bold 52px sans-serif";
+ g.fillText("2026 BLIND RANKING",45,85);
+ g.font="30px sans-serif";
+ g.fillText(mode==="ARTIST"?$("artist").value:mode,45,145);
+ slots.forEach((x,i)=>{
+  const y=190+i*100;
+  g.fillStyle="#2c233d";
+  g.fillRect(40,y,1000,88);
+  g.fillStyle="#c5a3ff";
+  g.font="bold 38px sans-serif";
+  g.fillText(String(i+1).padStart(2,"0"),60,y+54);
+  g.fillStyle="#ffffff";
+  g.font="bold 32px sans-serif";
+  g.fillText(x.title,145,y+35,870);
+  g.font="25px sans-serif";
+  g.fillText(x.artist,145,y+68,870);
+ });
+ const a=document.createElement("a");
+ a.download="2026-ranking.png";
+ a.href=c.toDataURL("image/png");
+ a.click();
+};
+
+artists();
+</script>
+</body>
+</html>
 
