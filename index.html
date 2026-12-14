@@ -1,20 +1,22 @@
- <!DOCTYPE html>
+
+<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>2026 MUSIC BLIND RANKING</title>
+<title>2026年 楽曲ブラインドランキング</title>
 <style>
 *{box-sizing:border-box}
 body{
  margin:0;
  color:#fff;
- background:radial-gradient(ellipse at top,#29203e,#101016 70%);
- font-family:Arial,sans-serif;
+ background:radial-gradient(ellipse at top,#302344,#101016 75%);
+ font-family:-apple-system,BlinkMacSystemFont,sans-serif;
  min-height:100vh;
 }
 main{max-width:600px;margin:auto;padding:30px 20px}
-h1{font-size:42px;line-height:1.05;letter-spacing:-2px}
+h1{font-size:34px;line-height:1.3;letter-spacing:-1px}
+h2{overflow-wrap:anywhere}
 small{color:#b4a0d8;letter-spacing:2px}
 p{color:#bcb8c8}
 button,select,input{
@@ -28,11 +30,11 @@ button,select,input{
  font-size:16px;
 }
 button{cursor:pointer}
-button:disabled{opacity:.65;cursor:default}
+button:disabled{opacity:.6;cursor:default}
 .active{background:#624591;border-color:#c5a3ff}
 .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .song{
- padding:25px;
+ padding:24px;
  margin:20px 0;
  background:#282136;
  border-radius:20px;
@@ -43,53 +45,173 @@ button:disabled{opacity:.65;cursor:default}
 .primary{background:#7954b3;font-weight:bold}
 footer{text-align:center;font-size:11px;color:#888;margin-top:35px}
 [hidden]{display:none!important}
+#artwork{
+ width:150px;
+ height:150px;
+ object-fit:cover;
+ border-radius:12px;
+ margin-top:15px;
+}
+audio{width:100%;margin:12px 0}
+#appleLink{
+ color:#ff8295;
+ font-size:14px;
+ text-decoration:none;
+}
+#status{font-size:12px}
+#themes{
+ display:grid;
+ grid-template-columns:repeat(5,1fr);
+ gap:6px;
+}
+.theme{
+ font-size:10px;
+ padding:7px 2px;
+ border:2px solid transparent;
+}
+.theme.selected{border-color:#fff}
+.swatch{
+ display:block;
+ height:35px;
+ border-radius:6px;
+ margin-bottom:5px;
+}
+#preview{
+ width:100%;
+ height:auto;
+ border-radius:12px;
+ margin:16px 0;
+}
+#bar{
+ height:5px;
+ border-radius:10px;
+ background:#ffffff20;
+ overflow:hidden;
+ margin:15px 0;
+}
+#fill{
+ height:100%;
+ background:#c5a3ff;
+ transition:width .2s;
+}
 </style>
 </head>
 <body>
 <main>
+
 <small>2026 MUSIC PROJECT</small>
-<h1>BLIND<br>RANKING.</h1>
+<h1>2026年<br>楽曲ブラインド<br>ランキング</h1>
 <p>次の曲は、まだわからない。</p>
 
 <section id="setup">
+
 <div class="modes" id="modes"></div>
+
 <div id="artistArea" hidden>
 <input id="search" placeholder="アーティストを検索">
 <select id="artist"></select>
 </div>
+
 <p>ランキング曲数</p>
+
 <select id="size">
-<option value="5">TOP 5</option>
-<option value="10">TOP 10</option>
-<option value="20">TOP 20</option>
+<option value="5">5曲ランキング</option>
+<option value="10">10曲ランキング</option>
+<option value="20">20曲ランキング</option>
 </select>
+
 <p id="total"></p>
-<button class="primary" id="start">START GAME</button>
+
+<button class="primary" id="start">
+ゲームを始める
+</button>
+
 </section>
 
 <section id="game" hidden>
-<div class="song">
+
+<div id="bar"><div id="fill"></div></div>
+
+<div class="song" id="songCard">
+
 <small id="progress"></small>
+
+<div>
+<img id="artwork" alt="楽曲ジャケット" hidden>
+</div>
+
 <h2 id="song"></h2>
 <p id="who"></p>
-<button id="skip">知らない曲をスキップ</button>
+
+<div id="music">
+<audio id="audio" controls preload="none" hidden></audio>
+<p id="status"></p>
+
+<a id="appleLink"
+target="_blank"
+rel="noopener noreferrer">
+♫ Apple Musicで聴く
+</a>
 </div>
+
+<p>この曲を何位にする？</p>
+
+<button id="skip">
+知らない曲をスキップ
+</button>
+
+</div>
+
 <div id="ranking"></div>
-<button id="save" hidden>結果画像を保存</button>
-<button id="share" hidden>Xで結果を共有</button>
-<button onclick="location.reload()">最初に戻る</button>
+
+<section id="result" hidden>
+
+<h2>ランキング完成！</h2>
+<p>好きな背景を選んで結果を保存しよう。</p>
+
+<div id="themes"></div>
+
+<canvas id="preview"></canvas>
+
+<button class="primary" id="save">
+結果画像を保存
+</button>
+
+<button id="share">
+Xで結果を共有
+</button>
+
 </section>
 
-<footer>2026 MUSIC BLIND RANKING<br>
-UNOFFICIAL FAN PROJECT</footer>
+<button onclick="location.reload()">
+最初に戻る
+</button>
+
+</section>
+
+<footer>
+2026年 楽曲ブラインドランキング<br>
+非公式ファン企画<br>
+試聴音源・楽曲情報：Apple
+</footer>
+
 </main>
 
 <script src="songs.js"></script>
+
 <script>
 const $=id=>document.getElementById(id);
 const data=window.SONGS||[];
+
 let mode="ALL MIX";
-let pool=[],slots=[],current=null;
+let pool=[];
+let slots=[];
+let current=null;
+let themeIndex=0;
+let musicRequest=0;
+let controller=null;
+
+const musicCache=new Map();
 
 const modes=[
  ["K-POP","K-POP"],
@@ -102,19 +224,28 @@ modes.forEach(([key,label])=>{
  const b=document.createElement("button");
  b.textContent=label;
  b.className=key===mode?"active":"";
+
  b.onclick=()=>{
   mode=key;
-  [...$("modes").children].forEach(x=>x.className="");
+
+  [...$("modes").children].forEach(x=>{
+   x.className="";
+  });
+
   b.className="active";
   $("artistArea").hidden=mode!=="ARTIST";
+
   update();
  };
+
  $("modes").appendChild(b);
 });
 
 function artists(){
  const q=$("search").value.toLowerCase();
+
  $("artist").replaceChildren();
+
  [...new Set(data.map(x=>x.artist))]
  .sort((a,b)=>a.localeCompare(b,"ja"))
  .filter(a=>a.toLowerCase().includes(q))
@@ -124,23 +255,30 @@ function artists(){
   o.textContent=a;
   $("artist").appendChild(o);
  });
+
  update();
 }
 
 function available(){
  const filtered=data.filter(x=>
- mode==="ALL MIX"||
- x.genre===mode||
- (mode==="ARTIST"&&x.artist===$("artist").value)
+  mode==="ALL MIX"||
+  x.genre===mode||
+  (mode==="ARTIST"&&x.artist===$("artist").value)
  );
- return [...new Map(filtered.map(x=>
- [x.artist+"|"+x.title,x])).values()];
+
+ return [...new Map(
+  filtered.map(x=>[x.artist+"|"+x.title,x])
+ ).values()];
 }
 
 function update(){
  const n=available().length;
- $("total").textContent="対象楽曲："+n+"曲";
- $("start").disabled=n<Number($("size").value);
+
+ $("total").textContent=
+ "対象楽曲："+n+"曲";
+
+ $("start").disabled=
+ n<Number($("size").value);
 }
 
 $("search").oninput=artists;
@@ -149,47 +287,195 @@ $("size").onchange=update;
 
 $("start").onclick=()=>{
  pool=available();
+
  const n=Number($("size").value);
+
  if(pool.length<n)return;
+
  for(let i=pool.length-1;i>0;i--){
   const j=Math.floor(Math.random()*(i+1));
   [pool[i],pool[j]]=[pool[j],pool[i]];
  }
+
  slots=Array(n).fill(null);
+
  $("setup").hidden=true;
  $("game").hidden=false;
+
  current=pool.pop();
+
  draw();
 };
 
+function stopMusic(){
+ musicRequest++;
+
+ if(controller)controller.abort();
+
+ const audio=$("audio");
+
+ audio.pause();
+ audio.removeAttribute("src");
+ audio.load();
+ audio.hidden=true;
+
+ $("artwork").hidden=true;
+ $("status").textContent="";
+}
+
+function normalize(s){
+ return String(s||"")
+ .normalize("NFKC")
+ .toLowerCase()
+ .replace(/[\s\p{P}\p{S}]/gu,"");
+}
+
+async function loadMusic(song){
+
+ stopMusic();
+
+ const request=musicRequest;
+
+ const query=song.artist+" "+song.title;
+
+ $("appleLink").href=
+ "https://music.apple.com/jp/search?term="+
+ encodeURIComponent(query);
+
+ $("status").textContent=
+ "試聴音源を検索中…";
+
+ try{
+
+  const key=query;
+  let results=musicCache.get(key);
+
+  if(!results){
+
+   controller=new AbortController();
+
+   const url=
+   "https://itunes.apple.com/search?"+
+   new URLSearchParams({
+    term:query,
+    country:"JP",
+    media:"music",
+    entity:"song",
+    limit:"25"
+   });
+
+   const response=await fetch(url,{
+    signal:controller.signal
+   });
+
+   if(!response.ok)throw Error("検索失敗");
+
+   const json=await response.json();
+
+   results=json.results||[];
+
+   musicCache.set(key,results);
+  }
+
+  if(request!==musicRequest)return;
+
+  const track=results.find(x=>
+   normalize(x.trackName)===normalize(song.title)&&
+   normalize(x.artistName)===normalize(song.artist)
+  );
+
+  if(!track){
+   $("status").textContent=
+   "試聴音源が見つかりませんでした";
+   return;
+  }
+
+  if(track.artworkUrl100){
+   $("artwork").src=track.artworkUrl100;
+   $("artwork").hidden=false;
+  }
+
+  if(track.trackViewUrl){
+   $("appleLink").href=track.trackViewUrl;
+  }
+
+  if(track.previewUrl){
+   $("audio").src=track.previewUrl;
+   $("audio").hidden=false;
+   $("status").textContent="Apple Music 試聴";
+  }else{
+   $("status").textContent=
+   "Apple Musicで楽曲を確認できます";
+  }
+
+ }catch(e){
+
+  if(request!==musicRequest)return;
+
+  $("status").textContent=
+  "試聴音源を取得できませんでした";
+ }
+}
+
 function draw(){
+
  const count=slots.filter(Boolean).length;
  const done=count===slots.length;
- $("progress").textContent=count+" / "+slots.length;
- $("song").textContent=done?"COMPLETE!":current.title;
- $("who").textContent=done?"ランキング完成":current.artist;
- $("skip").hidden=done;
- $("skip").disabled=pool.length<slots.length-count;
+
+ $("fill").style.width=
+ (count/slots.length*100)+"%";
+
+ $("progress").textContent=
+ count+" / "+slots.length+" 曲";
+
+ $("songCard").hidden=done;
+ $("ranking").hidden=done;
+ $("result").hidden=!done;
+
+ if(done){
+
+  stopMusic();
+  renderResult();
+
+ }else{
+
+  $("song").textContent=current.title;
+  $("who").textContent=current.artist;
+
+  $("skip").disabled=
+  pool.length<slots.length-count;
+
+  loadMusic(current);
+ }
+
  $("ranking").replaceChildren();
 
  slots.forEach((x,i)=>{
+
   const b=document.createElement("button");
   b.className="rank";
+
   const rank=document.createElement("b");
-  rank.textContent=String(i+1).padStart(2,"0");
-  b.append(rank,document.createTextNode(
-   x?x.title+" / "+x.artist:"ここに配置"
-  ));
+  rank.textContent=
+  String(i+1).padStart(2,"0");
+
+  b.append(
+   rank,
+   document.createTextNode(
+    x?x.title+" / "+x.artist:"ここに配置"
+   )
+  );
+
   b.disabled=!!x||done;
+
   b.onclick=()=>{
    slots[i]=current;
    current=pool.pop();
    draw();
   };
+
   $("ranking").appendChild(b);
  });
- $("save").hidden=!done;
- $("share").hidden=!done;
 }
 
 $("skip").onclick=()=>{
@@ -197,49 +483,186 @@ $("skip").onclick=()=>{
  draw();
 };
 
-$("share").onclick=()=>{
- const text="2026 MUSIC BLIND RANKING\n\n"+
- slots.slice(0,5).map((x,i)=>
- (i+1)+"位 "+x.title+" / "+x.artist
- ).join("\n")+
- "\n\n#2026楽曲ブラインドランキング\n"+location.href;
- window.open("https://twitter.com/intent/tweet?text="+
- encodeURIComponent(text),"_blank","noopener");
-};
+const themes=[
+ {
+  name:"ダーク",
+  colors:["#131319","#24212e"],
+  text:"#ffffff",
+  accent:"#c7b5ed",
+  tile:"#302d3b"
+ },
+ {
+  name:"ホワイト",
+  colors:["#ffffff","#e9e7e1"],
+  text:"#262626",
+  accent:"#77736b",
+  tile:"#dedbd4"
+ },
+ {
+  name:"ネオン",
+  colors:["#190c39","#702b78","#17496a"],
+  text:"#ffffff",
+  accent:"#ffa5ff",
+  tile:"#ffffff22"
+ },
+ {
+  name:"パステル",
+  colors:["#f5d8e6","#d8d9f6","#d5ede8"],
+  text:"#514761",
+  accent:"#8e659a",
+  tile:"#ffffff77"
+ },
+ {
+  name:"レトロ",
+  colors:["#e8d7b6","#cfb88f"],
+  text:"#583f30",
+  accent:"#ad553c",
+  tile:"#f5e8cd"
+ }
+];
+
+themes.forEach((t,i)=>{
+
+ const b=document.createElement("button");
+ b.className="theme"+(i===0?" selected":"");
+
+ const swatch=document.createElement("span");
+ swatch.className="swatch";
+
+ swatch.style.background=
+ "linear-gradient(135deg,"+
+ t.colors.join(",")+")";
+
+ b.append(
+  swatch,
+  document.createTextNode(t.name)
+ );
+
+ b.onclick=()=>{
+
+  themeIndex=i;
+
+  [...$("themes").children].forEach(
+   (x,j)=>x.classList.toggle("selected",i===j)
+  );
+
+  renderResult();
+ };
+
+ $("themes").appendChild(b);
+});
+
+function renderResult(){
+
+ const t=themes[themeIndex];
+ const c=$("preview");
+
+ c.width=1080;
+ c.height=300+slots.length*115;
+
+ const g=c.getContext("2d");
+
+ const gradient=g.createLinearGradient(
+  0,0,c.width,c.height
+ );
+
+ t.colors.forEach((color,i)=>{
+  gradient.addColorStop(
+   i/(t.colors.length-1),color
+  );
+ });
+
+ g.fillStyle=gradient;
+ g.fillRect(0,0,c.width,c.height);
+
+ g.textAlign="center";
+
+ g.fillStyle=t.accent;
+ g.font="bold 26px sans-serif";
+ g.fillText("2026 MUSIC PROJECT",540,55);
+
+ g.fillStyle=t.text;
+ g.font="bold 48px sans-serif";
+ g.fillText("2026年 楽曲",540,120);
+ g.fillText("ブラインドランキング",540,180);
+
+ g.font="28px sans-serif";
+
+ g.fillText(
+  mode==="ARTIST"?$("artist").value:
+  mode==="ALL MIX"?"全体モード":mode,
+  540,225
+ );
+
+ g.textAlign="left";
+
+ slots.forEach((x,i)=>{
+
+  if(!x)return;
+
+  const y=250+i*115;
+
+  g.fillStyle=t.tile;
+  g.beginPath();
+  g.roundRect(40,y,1000,100,16);
+  g.fill();
+
+  g.fillStyle=t.accent;
+  g.font="bold 44px sans-serif";
+
+  g.fillText(
+   String(i+1).padStart(2,"0"),
+   65,y+64
+  );
+
+  g.fillStyle=t.text;
+  g.font="bold 34px sans-serif";
+
+  g.fillText(x.title,155,y+40,850);
+
+  g.font="26px sans-serif";
+  g.fillText(x.artist,155,y+77,850);
+ });
+
+ g.textAlign="center";
+ g.fillStyle=t.text;
+ g.font="22px sans-serif";
+
+ g.fillText(
+  "#2026楽曲ブラインドランキング",
+  540,c.height-20
+ );
+}
 
 $("save").onclick=()=>{
- const c=document.createElement("canvas");
- c.width=1080;
- c.height=260+slots.length*100;
- const g=c.getContext("2d");
- g.fillStyle="#15111f";
- g.fillRect(0,0,c.width,c.height);
- g.fillStyle="#ffffff";
- g.font="bold 52px sans-serif";
- g.fillText("2026 BLIND RANKING",45,85);
- g.font="30px sans-serif";
- g.fillText(mode==="ARTIST"?$("artist").value:mode,45,145);
- slots.forEach((x,i)=>{
-  const y=190+i*100;
-  g.fillStyle="#2c233d";
-  g.fillRect(40,y,1000,88);
-  g.fillStyle="#c5a3ff";
-  g.font="bold 38px sans-serif";
-  g.fillText(String(i+1).padStart(2,"0"),60,y+54);
-  g.fillStyle="#ffffff";
-  g.font="bold 32px sans-serif";
-  g.fillText(x.title,145,y+35,870);
-  g.font="25px sans-serif";
-  g.fillText(x.artist,145,y+68,870);
- });
+
  const a=document.createElement("a");
+
  a.download="2026-ranking.png";
- a.href=c.toDataURL("image/png");
+ a.href=$("preview").toDataURL("image/png");
  a.click();
 };
 
+$("share").onclick=()=>{
+
+ const text=
+ "2026年 楽曲ブラインドランキング\n\n"+
+ slots.slice(0,3).map((x,i)=>
+  (i+1)+"位 "+x.title+" / "+x.artist
+ ).join("\n")+
+ "\n\n#2026楽曲ブラインドランキング\n"+
+ location.href;
+
+ window.open(
+  "https://twitter.com/intent/tweet?text="+
+  encodeURIComponent(text),
+  "_blank",
+  "noopener"
+ );
+};
+
 artists();
+
 </script>
 </body>
 </html>
-
